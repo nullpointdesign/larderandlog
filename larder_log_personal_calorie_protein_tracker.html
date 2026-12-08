@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Larder &amp; Log — Daily Calorie &amp; Protein Tracker</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Fonts: Inter & Fraunces for warm editorial headings -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            oatmeal: '#F7F4EF',
+            cream: '#FFFDF9',
+            sand: '#EFEAE1',
+            borderWarm: '#E6DFD5',
+            charcoal: '#2C2A27',
+            mutedInk: '#6E6961',
+            sage: '#6B8E78',
+            sageDark: '#567562',
+            sageLight: '#EBF1ED',
+            terracotta: '#C86D51',
+            terracottaLight: '#F9ECE8',
+            ochre: '#D49A42',
+            ochreLight: '#FBF3E6'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Fraunces', 'Georgia', 'serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Subtle tactile animations and clean scrollbar */
+    body {
+      background-color: #F7F4EF;
+      color: #2C2A27;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @keyframes pulsePop {
+      0% { transform: scale(1); }
+      40% { transform: scale(0.96); }
+      100% { transform: scale(1); }
+    }
+
+    .tap-pop {
+      animation: pulsePop 0.22s ease-out;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .entry-appear {
+      animation: fadeSlideIn 0.25s ease-out forwards;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F7F4EF;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6CEC2;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #BEB4A5;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-oatmeal text-charcoal selection:bg-sageLight selection:text-charcoal">
+
+  <!-- Toast Notification Banner (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Container -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- 1. Header & Date Navigation -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-borderWarm">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-sage text-white shadow-sm">
+            <!-- Leaf / Bowl SVG Icon -->
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </span>
+          <h1 class="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-charcoal">Larder &amp; Log</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-mutedInk mt-1">Low-key daily nourishment • Stored locally on this Chromebook</p>
+      </div>
+
+      <!-- Date Switcher & Backup Utilities -->
+      <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+        <!-- Date Navigation Pill -->
+        <div class="inline-flex items-center bg-cream border border-borderWarm rounded-2xl p-1 shadow-xs">
+          <button id="prev-day-btn" type="button" title="Previous Day"
+            class="p-2 rounded-xl text-mutedInk hover:text-charcoal hover:bg-sand transition-colors focus:outline-none">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <button id="today-btn" type="button" title="Jump to Today"
+            class="px-3 py-1.5 text-sm font-medium text-charcoal hover:bg-sand rounded-xl transition-colors min-w-[148px] text-center">
+            Today
+          </button>
+          <button id="next-day-btn" type="button" title="Next Day"
+            class="p-2 rounded-xl text-mutedInk hover:text-charcoal hover:bg-sand transition-colors focus:outline-none">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Export / Import JSON -->
+        <div class="inline-flex items-center gap-1.5">
+          <button id="export-btn" type="button"
+            class="px-3 py-2 text-xs font-medium text-mutedInk bg-cream hover:bg-sand hover:text-charcoal border border-borderWarm rounded-xl transition-colors">
+            Export JSON
+          </button>
+          <label for="import-file"
+            class="cursor-pointer px-3 py-2 text-xs font-medium text-mutedInk bg-cream hover:bg-sand hover:text-charcoal border border-borderWarm rounded-xl transition-colors">
+            Import
+          </label>
+          <input id="import-file" type="file" accept=".json" class="hidden" />
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Daily Ceiling & Progress Summary Card -->
+    <section class="mt-6 bg-cream border border-borderWarm rounded-3xl p-5 sm:p-7 shadow-xs">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <!-- Main Calorie Readout -->
+        <div>
+          <span class="text-xs font-medium uppercase tracking-wider text-mutedInk">Calories Consumed</span>
+          <div class="flex items-baseline gap-2.5 mt-1">
+            <span id="calories-consumed" class="font-serif text-4xl sm:text-5xl font-semibold text-charcoal">0</span>
+            <span class="text-lg sm:text-xl text-mutedInk">/</span>
+            <!-- Editable Ceiling Trigger -->
+            <div id="ceiling-display-wrapper" class="inline-flex items-center gap-1.5 group">
+              <button id="edit-ceiling-btn" type="button" title="Click to adjust daily calorie ceiling"
+                class="inline-flex items-center gap-1.5 text-lg sm:text-xl font-medium text-mutedInk hover:text-charcoal border-b border-dashed border-mutedInk/50 hover:border-charcoal pb-0.5 transition-colors">
+                <span id="ceiling-value">1500</span>
+                <span class="text-sm font-normal">kcal ceiling</span>
+                <svg class="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+            </div>
+            <!-- Inline Ceiling Editor (Hidden by default) -->
+            <form id="ceiling-edit-form" class="hidden inline-flex items-center gap-2">
+              <input id="ceiling-input" type="number" min="200" max="10000" step="10" required
+                class="w-28 px-2.5 py-1 text-lg font-medium bg-oatmeal border border-sage rounded-xl focus:outline-none focus:ring-2 focus:ring-sage/30" />
+              <button type="submit"
+                class="px-3 py-1.5 text-xs font-medium bg-sage text-white rounded-xl hover:bg-sageDark transition-colors">
+                Save
+              </button>
+              <button id="cancel-ceiling-btn" type="button"
+                class="px-2.5 py-1.5 text-xs font-medium text-mutedInk hover:text-charcoal rounded-xl">
+                Cancel
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Protein Badge & Remaining Status -->
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Protein Pill -->
+          <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-ochreLight border border-ochre/25">
+            <span class="w-2.5 h-2.5 rounded-full bg-ochre"></span>
+            <div>
+              <span id="protein-consumed" class="text-base sm:text-lg font-semibold text-charcoal">0g</span>
+              <span class="text-xs sm:text-sm text-mutedInk ml-1">protein</span>
+            </div>
+          </div>
+
+          <!-- Remaining / Gentle Over Pill -->
+          <div id="remaining-badge" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-sageLight border border-sage/25">
+            <span id="remaining-text" class="text-sm sm:text-base font-medium text-sageDark">1500 kcal remaining</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smooth Progress Bar -->
+      <div class="mt-5">
+        <div class="w-full h-3.5 bg-sand rounded-full overflow-hidden p-0.5">
+          <div id="calorie-progress-bar"
+            class="h-full rounded-full bg-sage transition-all duration-500 ease-out"
+            style="width: 0%;">
+          </div>
+        </div>
+        <div class="flex justify-between text-xs text-mutedInk mt-2">
+          <span id="progress-percent">0% of daily ceiling</span>
+          <span id="entry-count-label">0 items logged</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Content Grid -->
+    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column (7 cols): Staples Shelf + Add/Search Food -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- 3. One-Tap Staples Shelf -->
+        <section class="bg-cream border border-borderWarm rounded-3xl p-5 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="font-serif text-lg sm:text-xl font-semibold text-charcoal">Your One-Tap Staples</h2>
+              <p class="text-xs text-mutedInk mt-0.5">Tap any staple to log it straight into today's tally</p>
+            </div>
+            <button id="toggle-manage-staples-btn" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-charcoal bg-oatmeal hover:bg-sand border border-borderWarm rounded-xl transition-colors">
+              <svg class="w-3.5 h-3.5 text-mutedInk" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              </svg>
+              <span>Edit / Add Staples</span>
+            </button>
+          </div>
+
+          <!-- Staples Grid -->
+          <div id="staples-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </section>
+
+        <!-- 4. Add Food & Live Internet Calorie Lookup -->
+        <section class="bg-cream border border-borderWarm rounded-3xl p-5 sm:p-6 shadow-xs">
+          <!-- Mode Tabs -->
+          <div class="flex items-center gap-2 p-1 bg-oatmeal border border-borderWarm rounded-2xl mb-5">
+            <button id="tab-custom-btn" type="button"
+              class="flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-xl bg-cream text-charcoal shadow-xs transition-all">
+              Quick Custom Entry
+            </button>
+            <button id="tab-search-btn" type="button"
+              class="flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-xl text-mutedInk hover:text-charcoal transition-all flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <span>Search Food Online</span>
+            </button>
+          </div>
+
+          <!-- Panel A: Quick Custom Entry -->
+          <div id="panel-custom">
+            <form id="custom-food-form" class="space-y-4">
+              <div>
+                <label for="custom-name" class="block text-xs font-medium text-mutedInk mb-1">Food or Meal Description</label>
+                <input id="custom-name" type="text" required placeholder="e.g., Lentil soup bowl, Oat milk latte..."
+                  class="w-full px-3.5 py-2.5 text-sm bg-oatmeal border border-borderWarm rounded-2xl focus:outline-none focus:border-sage focus:bg-cream transition-colors" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="custom-calories" class="block text-xs font-medium text-mutedInk mb-1">Calories (kcal)</label>
+                  <input id="custom-calories" type="number" min="0" max="5000" step="1" required placeholder="e.g., 240"
+                    class="w-full px-3.5 py-2.5 text-sm bg-oatmeal border border-borderWarm rounded-2xl focus:outline-none focus:border-sage focus:bg-cream transition-colors" />
+                </div>
+                <div>
+                  <label for="custom-protein" class="block text-xs font-medium text-mutedInk mb-1">Protein (g) <span class="font-normal opacity-75">optional</span></label>
+                  <input id="custom-protein" type="number" min="0" max="500" step="0.5" placeholder="e.g., 12"
+                    class="w-full px-3.5 py-2.5 text-sm bg-oatmeal border border-borderWarm rounded-2xl focus:outline-none focus:border-sage focus:bg-cream transition-colors" />
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input id="custom-save-staple" type="checkbox"
+                    class="w-4 h-4 rounded border-borderWarm text-sage focus:ring-sage/30 accent-[#6B8E78]" />
+                  <span class="text-xs text-mutedInk">Also save to my One-Tap Staples</span>
+                </label>
+
+                <button type="submit"
+                  class="px-5 py-2.5 text-sm font-medium bg-sage hover:bg-sageDark text-white rounded-2xl shadow-xs transition-colors">
+                  + Log Food
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Panel B: Search Food Online (Open Food Facts API) -->
+          <div id="panel-search" class="hidden space-y-4">
+            <form id="online-search-form" class="flex gap-2">
+              <input id="online-search-input" type="text" placeholder="Search packaged foods, brands, or ingredients..."
+                class="flex-1 px-3.5 py-2.5 text-sm bg-oatmeal border border-borderWarm rounded-2xl focus:outline-none focus:border-sage focus:bg-cream transition-colors" />
+              <button id="online-search-btn" type="submit"
+                class="px-4 py-2.5 text-sm font-medium bg-sage hover:bg-sageDark text-white rounded-2xl transition-colors shrink-0">
+                Look Up
+              </button>
+            </form>
+
+            <!-- Portion Multiplier Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-oatmeal rounded-2xl border border-borderWarm/70 text-xs">
+              <span class="text-mutedInk font-medium">Portion size multiplier:</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-mult="0.5" class="mult-preset px-2.5 py-1 rounded-lg bg-cream border border-borderWarm hover:border-sage text-charcoal transition-colors">0.5×</button>
+                <button type="button" data-mult="1" class="mult-preset px-2.5 py-1 rounded-lg bg-sage text-white font-medium transition-colors">1×</button>
+                <button type="button" data-mult="1.5" class="mult-preset px-2.5 py-1 rounded-lg bg-cream border border-borderWarm hover:border-sage text-charcoal transition-colors">1.5×</button>
+                <button type="button" data-mult="2" class="mult-preset px-2.5 py-1 rounded-lg bg-cream border border-borderWarm hover:border-sage text-charcoal transition-colors">2×</button>
+                <input id="custom-multiplier-input" type="number" min="0.1" max="20" step="0.1" value="1" title="Custom multiplier"
+                  class="w-14 px-2 py-1 text-center bg-cream border border-borderWarm rounded-lg focus:outline-none focus:border-sage" />
+              </div>
+            </div>
+
+            <!-- Search Status / Results Area -->
+            <div id="search-results-container" class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+              <div class="text-center py-6 px-4 text-xs text-mutedInk bg-oatmeal/60 rounded-2xl border border-dashed border-borderWarm">
+                Type an item above (like <span class="text-charcoal font-medium">"Chobani Greek Yogurt"</span> or <span class="text-charcoal font-medium">"Dave's Killer Bread"</span>) to pull live nutrition info from Open Food Facts.
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column (5 cols): Today's Food Log -->
+      <div class="lg:col-span-5">
+        <section class="bg-cream border border-borderWarm rounded-3xl p-5 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between gap-2 pb-4 border-b border-borderWarm">
+            <div>
+              <h2 id="log-heading" class="font-serif text-lg sm:text-xl font-semibold text-charcoal">Today's Log</h2>
+              <p id="log-subdate" class="text-xs text-mutedInk mt-0.5">Chronological intake</p>
+            </div>
+            <button id="clear-day-btn" type="button" class="hidden text-xs text-mutedInk hover:text-terracotta transition-colors">
+              Clear day
+            </button>
+          </div>
+
+          <!-- Log Items List -->
+          <div id="food-log-list" class="mt-4 space-y-2.5">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal: Manage / Edit Staples -->
+  <div id="staples-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-charcoal/40 backdrop-blur-xs p-4">
+    <div class="bg-cream border border-borderWarm rounded-3xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-borderWarm">
+        <div>
+          <h3 class="font-serif text-xl font-semibold text-charcoal">Manage One-Tap Staples</h3>
+          <p class="text-xs text-mutedInk">Customize your quick-add shelf anytime</p>
+        </div>
+        <button id="close-staples-modal-btn" type="button" class="p-2 rounded-xl text-mutedInk hover:text-charcoal hover:bg-sand transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Add New Staple Form inside Modal -->
+      <form id="modal-add-staple-form" class="p-5 bg-oatmeal border-b border-borderWarm space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-wider text-mutedInk">Add New Staple</div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input id="new-staple-name" type="text" required placeholder="Staple name (e.g., Cottage Cheese 1/2 cup)"
+            class="sm:col-span-6 px-3 py-2 text-sm bg-cream border border-borderWarm rounded-xl focus:outline-none focus:border-sage" />
+          <input id="new-staple-cal" type="number" min="0" max="5000" step="1" required placeholder="Cal"
+            class="sm:col-span-3 px-3 py-2 text-sm bg-cream border border-borderWarm rounded-xl focus:outline-none focus:border-sage" />
+          <input id="new-staple-prot" type="number" min="0" max="500" step="0.5" placeholder="Prot (g)"
+            class="sm:col-span-3 px-3 py-2 text-sm bg-cream border border-borderWarm rounded-xl focus:outline-none focus:border-sage" />
+        </div>
+        <div class="flex justify-end">
+          <button type="submit" class="px-4 py-2 text-xs font-medium bg-sage hover:bg-sageDark text-white rounded-xl transition-colors">
+            + Add to Shelf
+          </button>
+        </div>
+      </form>
+
+      <!-- Existing Staples List -->
+      <div id="modal-staples-list" class="p-5 overflow-y-auto space-y-2 flex-1">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="px-6 py-3.5 bg-oatmeal border-t border-borderWarm flex items-center justify-between">
+        <button id="reset-default-staples-btn" type="button" class="text-xs text-mutedInk hover:text-terracotta transition-colors">
+          Restore default staples
+        </button>
+        <button id="done-staples-modal-btn" type="button" class="px-4 py-2 text-xs font-medium bg-charcoal text-cream rounded-xl hover:opacity-90 transition-opacity">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Storage Keys ---
+      const STORAGE_KEYS = {
+        CEILING: 'larder_log_ceiling_v1',
+        STAPLES: 'larder_log_staples_v1',
+        LOGS: 'larder_log_entries_v1'
+      };
+
+      // --- Pre-loaded Personal Staples ---
+      const DEFAULT_STAPLES = [
+        { id: 'st-1', name: "Dr. Praeger's California Veggie Burger", calories: 110, protein: 5 },
+        { id: 'st-2', name: 'Impossible Burger Patty', calories: 230, protein: 19 },
+        { id: 'st-3', name: 'Multigrain Bread (1 slice)', calories: 110, protein: 4 },
+        { id: 'st-4', name: 'Fuji Apple', calories: 95, protein: 0.5 },
+        { id: 'st-5', name: 'Hard Boiled Egg', calories: 78, protein: 6 },
+        { id: 'st-6', name: 'Swiss Cheese (1 slice)', calories: 105, protein: 8 },
+        { id: 'st-7', name: 'Provolone Cheese (1 slice)', calories: 98, protein: 7 },
+        { id: 'st-8', name: 'White Rice (1 cup cooked)', calories: 205, protein: 4 },
+        { id: 'st-9', name: 'Black Beans (1/2 cup)', calories: 114, protein: 8 },
+        { id: 'st-10', name: 'Shredded Mexican Cheese (1/4 cup)', calories: 110, protein: 7 }
+      ];
+
+      // --- State ---
+      let state = {
+        ceiling: 1500,
+        staples: [],
+        logs: {}, // { 'YYYY-MM-DD': [ { id, name, calories, protein, timestamp } ] }
+        selectedDate: getTodayISO(),
+        searchResults: [],
+        multiplier: 1,
+        confirmClearDay: false
+      };
+
+      // --- Date Helpers ---
+      function getTodayISO() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function shiftDateISO(isoStr, daysDelta) {
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        dateObj.setDate(dateObj.getDate() + daysDelta);
+        const year = dateObj.getFullYear();
+        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const day = String(dateObj.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function formatFriendlyDate(isoStr) {
+        const today = getTodayISO();
+        const yesterday = shiftDateISO(today, -1);
+        const tomorrow = shiftDateISO(today, 1);
+
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        const shortFormatted = dateObj.toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric'
+        });
+
+        if (isoStr === today) return `Today · ${shortFormatted}`;
+        if (isoStr === yesterday) return `Yesterday · ${shortFormatted}`;
+        if (isoStr === tomorrow) return `Tomorrow · ${shortFormatted}`;
+        return shortFormatted;
+      }
+
+      function formatFullDateHeading(isoStr) {
+        const today = getTodayISO();
+        if (isoStr === today) return "Today's Log";
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        return dateObj.toLocaleDateString('en-US', {
+          weekday: 'long',
+          month: 'short',
+          day: 'numeric'
+        });
+      }
+
+      function formatNumber(num) {
+        const rounded = Math.round(num * 10) / 10;
+        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+      }
+
+      // --- LocalStorage Load & Save ---
+      function loadState() {
+        try {
+          const savedCeiling = localStorage.getItem(STORAGE_KEYS.CEILING);
+          if (savedCeiling && !isNaN(Number(savedCeiling))) {
+            state.ceiling = Number(savedCeiling);
+          }
+
+          const savedStaples = localStorage.getItem(STORAGE_KEYS.STAPLES);
+          if (savedStaples) {
+            const parsed = JSON.parse(savedStaples);
+            if (Array.isArray(parsed)) {
+              state.staples = parsed;
+            } else {
+              state.staples = [...DEFAULT_STAPLES];
+            }
+          } else {
+            state.staples = [...DEFAULT_STAPLES];
+            saveStaples();
+          }
+
+          const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+          if (savedLogs) {
+            const parsedLogs = JSON.parse(savedLogs);
+            if (parsedLogs && typeof parsedLogs === 'object') {
+              state.logs = parsedLogs;
+            }
+          }
+        } catch (err) {
+          console.error('Error loading localStorage state:', err);
+          state.staples = [...DEFAULT_STAPLES];
+        }
+      }
+
+      function saveCeiling() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CEILING, String(state.ceiling));
+        } catch (e) {
+          showToast('Could not save ceiling to browser storage.', 'warn');
+        }
+      }
+
+      function saveStaples() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STAPLES, JSON.stringify(state.staples));
+        } catch (e) {
+          showToast('Could not save staples to browser storage.', 'warn');
+        }
+      }
+
+      function saveLogs() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
+        } catch (e) {
+          showToast('Could not save log entries to browser storage.', 'warn');
+        }
+      }
+
+      // --- Toast Notification Helper ---
+      function showToast(message, tone = 'sage') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const bgClass = tone === 'warn'
+          ? 'bg-terracotta text-white'
+          : 'bg-charcoal text-cream';
+
+        toast.className = `${bgClass} px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 entry-appear pointer-events-auto`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(4px)';
+          toast.style.transition = 'all 0.25s ease';
+          setTimeout(() => toast.remove(), 250);
+        }, 2400);
+      }
+
+      // --- Core Actions ---
+      function logFoodItem(name, calories, protein) {
+        const cleanName = String(name || '').trim();
+        const cleanCal = Math.max(0, Math.round(Number(calories) || 0));
+        const cleanProt = Math.max(0, Math.round((Number(protein) || 0) * 10) / 10);
+
+        if (!cleanName) return;
+
+        if (!state.logs[state.selectedDate]) {
+          state.logs[state.selectedDate] = [];
+        }
+
+        const nowTime = new Date().toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit'
+        });
+
+        const entry = {
+          id: 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name: cleanName,
+          calories: cleanCal,
+          protein: cleanProt,
+          time: nowTime
+        };
+
+        state.logs[state.selectedDate].push(entry);
+        state.confirmClearDay = false;
+        saveLogs();
+        renderSummary();
+        renderLogList();
+        showToast(`Added ${cleanName} (${cleanCal} kcal)`);
+      }
+
+      function removeLogEntry(entryId) {
+        const dayEntries = state.logs[state.selectedDate] || [];
+        state.logs[state.selectedDate] = dayEntries.filter(item => item.id !== entryId);
+        saveLogs();
+        renderSummary();
+        renderLogList();
+      }
+
+      function addStapleItem(name, calories, protein) {
+        const cleanName = String(name || '').trim();
+        const cleanCal = Math.max(0, Math.round(Number(calories) || 0));
+        const cleanProt = Math.max(0, Math.round((Number(protein) || 0) * 10) / 10);
+        if (!cleanName) return;
+
+        state.staples.push({
+          id: 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          name: cleanName,
+          calories: cleanCal,
+          protein: cleanProt
+        });
+        saveStaples();
+        renderStaplesGrid();
+        renderModalStaplesList();
+      }
+
+      function deleteStapleItem(stapleId) {
+        state.staples = state.staples.filter(s => s.id !== stapleId);
+        saveStaples();
+        renderStaplesGrid();
+        renderModalStaplesList();
+      }
+
+      // --- Rendering Functions ---
+      function renderHeaderDate() {
+        const todayBtn = document.getElementById('today-btn');
+        todayBtn.textContent = formatFriendlyDate(state.selectedDate);
+
+        const logHeading = document.getElementById('log-heading');
+        const logSubdate = document.getElementById('log-subdate');
+        logHeading.textContent = formatFullDateHeading(state.selectedDate);
+        logSubdate.textContent = state.selectedDate === getTodayISO()
+          ? 'Chronological intake for today'
+          : `Viewing log for ${state.selectedDate}`;
+      }
+
+      function renderSummary() {
+        const entries = state.logs[state.selectedDate] || [];
+        const totalCal = entries.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
+        const totalProt = entries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
+        const ceiling = state.ceiling || 1500;
+
+        document.getElementById('calories-consumed').textContent = Math.round(totalCal);
+        document.getElementById('ceiling-value').textContent = ceiling;
+        document.getElementById('protein-consumed').textContent = `${formatNumber(totalProt)}g`;
+
+        const diff = ceiling - totalCal;
+        const pct = ceiling > 0 ? Math.round((totalCal / ceiling) * 100) : 0;
+        const clampedWidth = Math.min(100, Math.max(0, pct));
+
+        const progressBar = document.getElementById('calorie-progress-bar');
+        const remainingBadge = document.getElementById('remaining-badge');
+        const remainingText = document.getElementById('remaining-text');
+
+        progressBar.style.width = `${clampedWidth}%`;
+
+        if (diff >= 0) {
+          progressBar.classList.remove('bg-terracotta');
+          progressBar.classList.add('bg-sage');
+          remainingBadge.className = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-sageLight border border-sage/25';
+          remainingText.className = 'text-sm sm:text-base font-medium text-sageDark';
+          remainingText.textContent = `${Math.round(diff)} kcal remaining`;
+        } else {
+          // Gentle warm terracotta — calm, never alarmist
+          progressBar.classList.remove('bg-sage');
+          progressBar.classList.add('bg-terracotta');
+          remainingBadge.className = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-terracottaLight border border-terracotta/25';
+          remainingText.className = 'text-sm sm:text-base font-medium text-terracotta';
+          remainingText.textContent = `${Math.round(Math.abs(diff))} kcal over ceiling`;
+        }
+
+        document.getElementById('progress-percent').textContent = `${pct}% of daily ceiling`;
+        document.getElementById('entry-count-label').textContent = `${entries.length} ${entries.length === 1 ? 'item' : 'items'} logged`;
+      }
+
+      function renderStaplesGrid() {
+        const grid = document.getElementById('staples-grid');
+        grid.innerHTML = '';
+
+        if (state.staples.length === 0) {
+          grid.innerHTML = `
+            <div class="col-span-full text-center py-5 px-4 rounded-2xl bg-oatmeal border border-dashed border-borderWarm text-xs text-mutedInk">
+              No staples saved yet. Click <span class="font-medium text-charcoal">Edit / Add Staples</span> to build your one-tap shelf.
+            </div>
+          `;
+          return;
+        }
+
+        state.staples.forEach(staple => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'group text-left p-3 rounded-2xl bg-oatmeal/80 hover:bg-sageLight/70 border border-borderWarm hover:border-sage/50 transition-all flex items-center justify-between gap-2.5 active:scale-[0.98]';
+          btn.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="text-xs sm:text-sm font-medium text-charcoal truncate group-hover:text-sageDark transition-colors">${escapeHTML(staple.name)}</div>
+              <div class="flex items-center gap-2 mt-0.5 text-[11px] text-mutedInk">
+                <span>${staple.calories} kcal</span>
+                <span>•</span>
+                <span class="text-charcoal/80 font-medium">${formatNumber(staple.protein)}g prot</span>
+              </div>
+            </div>
+            <span class="w-7 h-7 rounded-xl bg-cream group-hover:bg-sage group-hover:text-white border border-borderWarm group-hover:border-sage text-mutedInk flex items-center justify-center shrink-0 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </span>
+          `;
+
+          btn.addEventListener('click', () => {
+            btn.classList.remove('tap-pop');
+            void btn.offsetWidth; // trigger reflow
+            btn.classList.add('tap-pop');
+            logFoodItem(staple.name, staple.calories, staple.protein);
+          });
+
+          grid.appendChild(btn);
+        });
+      }
+
+      function renderLogList() {
+        const list = document.getElementById('food-log-list');
+        const clearBtn = document.getElementById('clear-day-btn');
+        const entries = state.logs[state.selectedDate] || [];
+
+        list.innerHTML = '';
+
+        if (entries.length === 0) {
+          clearBtn.classList.add('hidden');
+          list.innerHTML = `
+            <div class="text-center py-10 px-4 rounded-2xl bg-oatmeal/60 border border-dashed border-borderWarm">
+              <div class="w-10 h-10 rounded-2xl bg-sand text-mutedInk mx-auto flex items-center justify-center mb-2.5">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-charcoal">Nothing logged yet</p>
+              <p class="text-xs text-mutedInk mt-1 max-w-xs mx-auto">Tap any of your staples on the left or enter a custom meal to begin today's tally.</p>
+            </div>
+          `;
+          return;
+        }
+
+        clearBtn.classList.remove('hidden');
+        clearBtn.textContent = state.confirmClearDay ? 'Confirm clear all?' : 'Clear day';
+
+        entries.forEach(entry => {
+          const row = document.createElement('div');
+          row.className = 'p-3 rounded-2xl bg-oatmeal/75 border border-borderWarm/80 flex items-center justify-between gap-3 entry-appear';
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-medium text-charcoal truncate">${escapeHTML(entry.name)}</div>
+              <div class="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-mutedInk">
+                <span class="font-medium text-charcoal">${entry.calories} kcal</span>
+                <span>•</span>
+                <span class="text-ochre font-medium">${formatNumber(entry.protein)}g protein</span>
+                ${entry.time ? `<span>•</span><span class="text-[11px] opacity-75">${escapeHTML(entry.time)}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="dup" title="Log another serving (+1)"
+                class="px-2 py-1 text-[11px] font-medium text-mutedInk hover:text-sageDark bg-cream hover:bg-sageLight border border-borderWarm rounded-lg transition-colors">
+                +1
+              </button>
+              <button type="button" data-action="del" title="Remove item"
+                class="w-7 h-7 flex items-center justify-center text-mutedInk hover:text-terracotta hover:bg-terracottaLight rounded-lg transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          `;
+
+          row.querySelector('[data-action="dup"]').addEventListener('click', () => {
+            logFoodItem(entry.name, entry.calories, entry.protein);
+          });
+
+          row.querySelector('[data-action="del"]').addEventListener('click', () => {
+            removeLogEntry(entry.id);
+          });
+
+          list.appendChild(row);
+        });
+      }
+
+      function renderModalStaplesList() {
+        const container = document.getElementById('modal-staples-list');
+        container.innerHTML = '';
+
+        if (state.staples.length === 0) {
+          container.innerHTML = `<p class="text-xs text-mutedInk text-center py-4">Your staples shelf is currently empty.</p>`;
+          return;
+        }
+
+        state.staples.forEach(staple => {
+          const item = document.createElement('div');
+          item.className = 'flex items-center justify-between gap-3 p-3 rounded-2xl bg-oatmeal border border-borderWarm';
+          item.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-medium text-charcoal truncate">${escapeHTML(staple.name)}</div>
+              <div class="text-xs text-mutedInk">${staple.calories} kcal • ${formatNumber(staple.protein)}g protein</div>
+            </div>
+            <button type="button" title="Remove staple"
+              class="p-1.5 text-mutedInk hover:text-terracotta hover:bg-terracottaLight rounded-xl transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          `;
+
+          item.querySelector('button').addEventListener('click', () => {
+            deleteStapleItem(staple.id);
+            showToast(`Removed "${staple.name}" from staples`);
+          });
+
+          container.appendChild(item);
+        });
+      }
+
+      // --- Online Food Lookup (Open Food Facts API) ---
+      async function searchOpenFoodFacts(query) {
+        const container = document.getElementById('search-results-container');
+        const searchBtn = document.getElementById('online-search-btn');
+
+        const trimmed = query.trim();
+        if (!trimmed) return;
+
+        searchBtn.disabled = true;
+        searchBtn.textContent = 'Searching...';
+
+        container.innerHTML = `
+          <div class="py-8 text-center text-xs text-mutedInk flex flex-col items-center gap-2">
+            <div class="w-5 h-5 border-2 border-sage border-t-transparent rounded-full animate-spin"></div>
+            <span>Searching Open Food Facts for "${escapeHTML(trimmed)}"...</span>
+          </div>
+        `;
+
+        try {
+          const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(trimmed)}&search_simple=1&action=process&json=1&page_size=10&fields=product_name,brands,serving_size,nutriments`;
+          const response = await fetch(url);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const data = await response.json();
+          const products = Array.isArray(data.products) ? data.products : [];
+
+          // Parse usable nutrition values (prefer per-serving if available, else per 100g)
+          const parsedResults = products
+            .map(p => {
+              const name = (p.product_name || '').trim();
+              if (!name) return null;
+
+              const brand = (p.brands || '').split(',')[0].trim();
+              const nut = p.nutriments || {};
+
+              let baseCal = null;
+              let baseProt = 0;
+              let basisLabel = '';
+
+              if (nut['energy-kcal_serving'] !== undefined && !isNaN(Number(nut['energy-kcal_serving']))) {
+                baseCal = Number(nut['energy-kcal_serving']);
+                baseProt = Number(nut['proteins_serving']) || 0;
+                basisLabel = p.serving_size ? `per serving (${p.serving_size})` : 'per serving';
+              } else if (nut['energy-kcal_100g'] !== undefined && !isNaN(Number(nut['energy-kcal_100g']))) {
+                baseCal = Number(nut['energy-kcal_100g']);
+                baseProt = Number(nut['proteins_100g']) || 0;
+                basisLabel = 'per 100g';
+              } else if (nut['energy-kcal'] !== undefined && !isNaN(Number(nut['energy-kcal']))) {
+                baseCal = Number(nut['energy-kcal']);
+                baseProt = Number(nut['proteins']) || 0;
+                basisLabel = p.serving_size ? `per ${p.serving_size}` : 'per 100g';
+              }
+
+              if (baseCal === null) return null;
+
+              return {
+                name,
+                brand,
+                basisLabel,
+                baseCal,
+                baseProt
+              };
+            })
+            .filter(Boolean)
+            .slice(0, 8);
+
+          state.searchResults = parsedResults;
+          renderSearchResults();
+        } catch (err) {
+          console.error('Open Food Facts lookup error:', err);
+          container.innerHTML = `
+            <div class="p-4 rounded-2xl bg-terracottaLight/70 border border-terracotta/30 text-xs text-charcoal space-y-1.5">
+              <div class="font-medium text-terracotta">Couldn't reach the online food database right now.</div>
+              <p class="text-mutedInk">Your connection might be offline or Open Food Facts is temporarily busy. You can switch to <span class="font-medium text-charcoal">Quick Custom Entry</span> anytime to log it manually.</p>
+            </div>
+          `;
+        } finally {
+          searchBtn.disabled = false;
+          searchBtn.textContent = 'Look Up';
+        }
+      }
+
+      function renderSearchResults() {
+        const container = document.getElementById('search-results-container');
+        container.innerHTML = '';
+
+        if (state.searchResults.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-6 px-4 text-xs text-mutedInk bg-oatmeal/60 rounded-2xl border border-dashed border-borderWarm">
+              No matching foods with calorie data found. Try a broader search term or use Quick Custom Entry.
+            </div>
+          `;
+          return;
+        }
+
+        const mult = Math.max(0.1, Number(state.multiplier) || 1);
+
+        state.searchResults.forEach(item => {
+          const adjCal = Math.round(item.baseCal * mult);
+          const adjProt = Math.round(item.baseProt * mult * 10) / 10;
+          const displayTitle = item.brand ? `${item.name} (${item.brand})` : item.name;
+          const multSuffix = mult !== 1 ? ` × ${mult}` : '';
+
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-2xl bg-oatmeal/80 border border-borderWarm flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+          card.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="text-xs sm:text-sm font-medium text-charcoal">${escapeHTML(displayTitle)}</div>
+              <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-mutedInk">
+                <span class="font-semibold text-charcoal">${adjCal} kcal</span>
+                <span>•</span>
+                <span class="text-ochre font-medium">${formatNumber(adjProt)}g protein</span>
+                <span>•</span>
+                <span class="text-[11px] bg-cream px-2 py-0.5 rounded-lg border border-borderWarm">${escapeHTML(item.basisLabel)}${multSuffix}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="save-staple" title="Save to One-Tap Staples"
+                class="px-2.5 py-1.5 text-[11px] font-medium text-mutedInk hover:text-charcoal bg-cream hover:bg-sand border border-borderWarm rounded-xl transition-colors">
+                + Staple
+              </button>
+              <button type="button" data-action="log-item"
+                class="px-3.5 py-1.5 text-xs font-medium bg-sage hover:bg-sageDark text-white rounded-xl transition-colors">
+                + Log
+              </button>
+            </div>
+          `;
+
+          card.querySelector('[data-action="log-item"]').addEventListener('click', () => {
+            logFoodItem(`${displayTitle}${multSuffix}`, adjCal, adjProt);
+          });
+
+          card.querySelector('[data-action="save-staple"]').addEventListener('click', () => {
+            addStapleItem(`${displayTitle}${multSuffix}`, adjCal, adjProt);
+            showToast(`Saved "${displayTitle}" to staples`);
+          });
+
+          container.appendChild(card);
+        });
+      }
+
+      // --- Export & Import JSON Backups ---
+      function exportBackupJSON() {
+        const payload = {
+          app: 'Larder & Log',
+          exportedAt: new Date().toISOString(),
+          ceiling: state.ceiling,
+          staples: state.staples,
+          logs: state.logs
+        };
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `larder-log-backup-${getTodayISO()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON downloaded');
+      }
+
+      function importBackupJSON(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || typeof parsed !== 'object') {
+              throw new Error('Invalid JSON structure');
+            }
+            if (typeof parsed.ceiling === 'number' && parsed.ceiling > 0) {
+              state.ceiling = parsed.ceiling;
+              saveCeiling();
+            }
+            if (Array.isArray(parsed.staples)) {
+              state.staples = parsed.staples;
+              saveStaples();
+            }
+            if (parsed.logs && typeof parsed.logs === 'object') {
+              state.logs = parsed.logs;
+              saveLogs();
+            }
+            renderAll();
+            showToast('Backup restored successfully');
+          } catch (err) {
+            showToast('Could not read backup file. Please select a valid Larder & Log JSON.', 'warn');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // --- HTML Escaping Utility ---
+      function escapeHTML(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      // --- Event Wiring ---
+      function bindEvents() {
+        // Date Navigation
+        document.getElementById('prev-day-btn').addEventListener('click', () => {
+          state.selectedDate = shiftDateISO(state.selectedDate, -1);
+          state.confirmClearDay = false;
+          renderHeaderDate();
+          renderSummary();
+          renderLogList();
+        });
+
+        document.getElementById('next-day-btn').addEventListener('click', () => {
+          state.selectedDate = shiftDateISO(state.selectedDate, 1);
+          state.confirmClearDay = false;
+          renderHeaderDate();
+          renderSummary();
+          renderLogList();
+        });
+
+        document.getElementById('today-btn').addEventListener('click', () => {
+          state.selectedDate = getTodayISO();
+          state.confirmClearDay = false;
+          renderHeaderDate();
+          renderSummary();
+          renderLogList();
+        });
+
+        // Editable Ceiling
+        const displayWrapper = document.getElementById('ceiling-display-wrapper');
+        const editForm = document.getElementById('ceiling-edit-form');
+        const ceilingInput = document.getElementById('ceiling-input');
+
+        document.getElementById('edit-ceiling-btn').addEventListener('click', () => {
+          ceilingInput.value = state.ceiling;
+          displayWrapper.classList.add('hidden');
+          editForm.classList.remove('hidden');
+          ceilingInput.focus();
+          ceilingInput.select();
+        });
+
+        document.getElementById('cancel-ceiling-btn').addEventListener('click', () => {
+          editForm.classList.add('hidden');
+          displayWrapper.classList.remove('hidden');
+        });
+
+        editForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const newVal = Math.round(Number(ceilingInput.value));
+          if (newVal >= 200 && newVal <= 10000) {
+            state.ceiling = newVal;
+            saveCeiling();
+            renderSummary();
+            showToast(`Daily ceiling updated to ${newVal} kcal`);
+          }
+          editForm.classList.add('hidden');
+          displayWrapper.classList.remove('hidden');
+        });
+
+        // Input Mode Tabs
+        const tabCustomBtn = document.getElementById('tab-custom-btn');
+        const tabSearchBtn = document.getElementById('tab-search-btn');
+        const panelCustom = document.getElementById('panel-custom');
+        const panelSearch = document.getElementById('panel-search');
+
+        tabCustomBtn.addEventListener('click', () => {
+          tabCustomBtn.className = 'flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-xl bg-cream text-charcoal shadow-xs transition-all';
+          tabSearchBtn.className = 'flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-xl text-mutedInk hover:text-charcoal transition-all flex items-center justify-center gap-1.5';
+          panelCustom.classList.remove('hidden');
+          panelSearch.classList.add('hidden');
+        });
+
+        tabSearchBtn.addEventListener('click', () => {
+          tabSearchBtn.className = 'flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-xl bg-cream text-charcoal shadow-xs transition-all flex items-center justify-center gap-1.5';
+          tabCustomBtn.className = 'flex-1 py-2 px-3 text-xs sm:text-sm font-medium rounded-xl text-mutedInk hover:text-charcoal transition-all';
+          panelSearch.classList.remove('hidden');
+          panelCustom.classList.add('hidden');
+          document.getElementById('online-search-input').focus();
+        });
+
+        // Custom Food Form
+        document.getElementById('custom-food-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameEl = document.getElementById('custom-name');
+          const calEl = document.getElementById('custom-calories');
+          const protEl = document.getElementById('custom-protein');
+          const saveStapleEl = document.getElementById('custom-save-staple');
+
+          const name = nameEl.value.trim();
+          const cal = Number(calEl.value);
+          const prot = Number(protEl.value) || 0;
+
+          if (!name || isNaN(cal)) return;
+
+          logFoodItem(name, cal, prot);
+
+          if (saveStapleEl.checked) {
+            addStapleItem(name, cal, prot);
+          }
+
+          nameEl.value = '';
+          calEl.value = '';
+          protEl.value = '';
+          saveStapleEl.checked = false;
+          nameEl.focus();
+        });
+
+        // Online Search Form & Multipliers
+        document.getElementById('online-search-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const query = document.getElementById('online-search-input').value;
+          searchOpenFoodFacts(query);
+        });
+
+        const multPresets = document.querySelectorAll('.mult-preset');
+        const customMultInput = document.getElementById('custom-multiplier-input');
+
+        function updateMultiplier(newMult) {
+          state.multiplier = Math.max(0.1, Number(newMult) || 1);
+          customMultInput.value = state.multiplier;
+
+          multPresets.forEach(btn => {
+            const btnVal = Number(btn.dataset.mult);
+            if (btnVal === state.multiplier) {
+              btn.className = 'mult-preset px-2.5 py-1 rounded-lg bg-sage text-white font-medium transition-colors';
+            } else {
+              btn.className = 'mult-preset px-2.5 py-1 rounded-lg bg-cream border border-borderWarm hover:border-sage text-charcoal transition-colors';
+            }
+          });
+
+          if (state.searchResults.length > 0) {
+            renderSearchResults();
+          }
+        }
+
+        multPresets.forEach(btn => {
+          btn.addEventListener('click', () => {
+            updateMultiplier(Number(btn.dataset.mult));
+          });
+        });
+
+        customMultInput.addEventListener('input', () => {
+          updateMultiplier(Number(customMultInput.value));
+        });
+
+        // Clear Day Button (Two-step inline confirmation)
+        document.getElementById('clear-day-btn').addEventListener('click', () => {
+          if (!state.confirmClearDay) {
+            state.confirmClearDay = true;
+            renderLogList();
+            return;
+          }
+          state.logs[state.selectedDate] = [];
+          state.confirmClearDay = false;
+          saveLogs();
+          renderSummary();
+          renderLogList();
+          showToast('Cleared entries for this day');
+        });
+
+        // Staples Modal
+        const modal = document.getElementById('staples-modal');
+        document.getElementById('toggle-manage-staples-btn').addEventListener('click', () => {
+          renderModalStaplesList();
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+
+        function closeModal() {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+
+        document.getElementById('close-staples-modal-btn').addEventListener('click', closeModal);
+        document.getElementById('done-staples-modal-btn').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+
+        document.getElementById('modal-add-staple-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameInput = document.getElementById('new-staple-name');
+          const calInput = document.getElementById('new-staple-cal');
+          const protInput = document.getElementById('new-staple-prot');
+
+          addStapleItem(nameInput.value, calInput.value, protInput.value);
+          showToast(`Added "${nameInput.value.trim()}" to staples`);
+
+          nameInput.value = '';
+          calInput.value = '';
+          protInput.value = '';
+          nameInput.focus();
+        });
+
+        document.getElementById('reset-default-staples-btn').addEventListener('click', () => {
+          state.staples = [...DEFAULT_STAPLES];
+          saveStaples();
+          renderStaplesGrid();
+          renderModalStaplesList();
+          showToast('Restored original staples list');
+        });
+
+        // Export / Import JSON
+        document.getElementById('export-btn').addEventListener('click', exportBackupJSON);
+        document.getElementById('import-file').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          importBackupJSON(file);
+          e.target.value = '';
+        });
+      }
+
+      function renderAll() {
+        renderHeaderDate();
+        renderSummary();
+        renderStaplesGrid();
+        renderLogList();
+      }
+
+      // Initialize App
+      loadState();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
